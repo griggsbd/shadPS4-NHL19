@@ -442,6 +442,9 @@ struct GPUSettings {
     Setting<std::string> dlss_nr_dll{""};
     Setting<std::string> frame_gen{"off"};
     Setting<bool> motion_debug{false};
+    Setting<bool> frame_overlap{false};
+    Setting<bool> ignore_flip_rate{false};
+    Setting<u32> flip_queue_depth{1};
 
     std::vector<OverrideItem> GetOverrideableFields() const {
         return std::vector<OverrideItem>{
@@ -473,6 +476,9 @@ struct GPUSettings {
             make_override<GPUSettings>("dlss_nr_dll", &GPUSettings::dlss_nr_dll),
             make_override<GPUSettings>("frame_gen", &GPUSettings::frame_gen),
             make_override<GPUSettings>("motion_debug", &GPUSettings::motion_debug),
+            make_override<GPUSettings>("frame_overlap", &GPUSettings::frame_overlap),
+            make_override<GPUSettings>("ignore_flip_rate", &GPUSettings::ignore_flip_rate),
+            make_override<GPUSettings>("flip_queue_depth", &GPUSettings::flip_queue_depth),
         };
     }
 };
@@ -484,7 +490,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(GPUSettings, window_width, window_height, int
                                    hdr_allowed, fsr_enabled, rcas_enabled, rcas_attenuation,
                                    userfaultfd, inline_fetch_shader, fast_shader_math,
                                    submit_draw_interval, upscaler, dlss_nr, dlss_nr_dll, frame_gen,
-                                   motion_debug)
+                                   motion_debug, frame_overlap, ignore_flip_rate, flip_queue_depth)
 
 // -------------------------------
 // Vulkan settings
@@ -798,6 +804,14 @@ public:
     SETTING_FORWARD(m_gpu, DlssNrDll, dlss_nr_dll)
     SETTING_FORWARD(m_gpu, FrameGen, frame_gen)
     SETTING_FORWARD_BOOL(m_gpu, MotionDebug, motion_debug)
+    SETTING_FORWARD_BOOL(m_gpu, FrameOverlap, frame_overlap)
+    SETTING_FORWARD_BOOL(m_gpu, IgnoreFlipRate, ignore_flip_rate)
+
+    // How many flips the game may have waiting for the display, 1 to 3.
+    u32 GetFlipQueueDepth() const {
+        const u32 depth = m_gpu.flip_queue_depth.get(m_configMode);
+        return depth < 1 ? 1 : (depth > 3 ? 3 : depth);
+    }
 
     u32 GetVblankFrequency() {
         if (m_gpu.vblank_frequency.value < 30) {
