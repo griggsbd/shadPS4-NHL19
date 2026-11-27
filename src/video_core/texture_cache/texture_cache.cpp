@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <chrono>
 #include <limits>
 #include <xxhash.h>
 
@@ -1088,21 +1089,65 @@ void TextureCache::GarbageCollectImages() {
     if (instance.CanReportMemoryUsage()) {
         total_used_memory = instance.GetDeviceMemoryUsage();
     }
+    // Images age in seconds, not only in ticks. A tick is one guest frame or submission, so 16
+    // ticks are a fraction of a second, and the usage compared is all of the process's VRAM,
+    // which stays over the trigger mark on a discrete card. Every texture that left the screen
+    // for a moment was then freed and uploaded again when the camera turned back. Now an image
+    // must also be unused for 20 seconds (5 over the pressure mark, 1 over the critical mark),
+    // and goes by ticks alone only when that is not enough or the driver's budget is nearly used
+    // up. Cards under 8 GB get marks at 70, 85 and 95 percent of the driver's current budget.
+    // Ported from Overtime Native (MatusRiedl/shadPS4), which follows thegh0sts' native NHL 19
+    // port.
+    const u64 second = static_cast<u64>(std::chrono::duration_cast<std::chrono::seconds>(
+                                            std::chrono::steady_clock::now().time_since_epoch())
+                                            .count());
+    if (second != gc_second) {
+        gc_second = second;
+        gc_tick_at_second[second % gc_tick_at_second.size()] = gc_tick;
+        if (instance.CanReportMemoryUsage() && !instance.IsIntegrated()) {
+            const u64 driver_budget = instance.GetDeviceMemoryBudgetNow();
+            const bool small_vram =
+                static_cast<s64>(instance.GetTotalMemoryBudget()) < TARGET_GC_THRESHOLD;
+            if (small_vram && driver_budget != 0) {
+                trigger_gc_memory = driver_budget / 10 * 7;
+                pressure_gc_memory = driver_budget / 100 * 85;
+                critical_gc_memory = driver_budget / 100 * 95;
+            }
+            // Nearly all the driver gives this process is in use: no time to keep textures for
+            // seconds, so ages go by ticks for the next two seconds.
+            if (driver_budget != 0 && total_used_memory >= driver_budget / 100 * 92) {
+                vram_short_until = second + 2;
+            }
+        }
+    }
     if (total_used_memory < trigger_gc_memory) {
         return;
     }
     bool pressured = false;
     bool aggresive = false;
     u64 ticks_to_destroy = 0;
+    u64 below_tick = 0;
     size_t num_deletions = 0;
     boost::container::small_vector<ImageId, 8> download_queue;
     boost::container::small_vector<ImageId, 8> maybe_download;
 
-    const auto configure = [&](bool allow_aggressive) {
+    // gc_tick at the start of that second (0 until the emulator has run that long, so nothing is
+    // old enough before then).
+    const auto tick_seconds_ago = [&](u64 seconds) {
+        return gc_tick_at_second[(second - seconds) % gc_tick_at_second.size()];
+    };
+    // emergency: still over the critical mark after freeing what was unused for a second.
+    const auto configure = [&](bool allow_aggressive, bool emergency = false) {
         pressured = total_used_memory >= pressure_gc_memory;
         aggresive = allow_aggressive && total_used_memory >= critical_gc_memory;
         ticks_to_destroy = aggresive ? 160 : pressured ? 80 : 16;
         ticks_to_destroy = std::min(ticks_to_destroy, gc_tick);
+        below_tick = gc_tick - ticks_to_destroy;
+        if (!pressured && !aggresive) {
+            below_tick = std::min(below_tick, tick_seconds_ago(20));
+        } else if (!emergency && second >= vram_short_until) {
+            below_tick = std::min(below_tick, tick_seconds_ago(aggresive ? 1 : 5));
+        }
         num_deletions = aggresive ? 40 : pressured ? 20 : 10;
     };
     const auto clean_up = [&](Image& image) {
@@ -1146,12 +1191,17 @@ void TextureCache::GarbageCollectImages() {
 
     // Try to remove anything old enough and not high priority.
     configure(false);
-    image_lru_cache.ForEachItemBelow(gc_tick - ticks_to_destroy, clean_up);
+    image_lru_cache.ForEachItemBelow(below_tick, clean_up);
 
     if (total_used_memory >= critical_gc_memory) {
         // If we are still over the critical limit, run an aggressive GC
         configure(true);
-        image_lru_cache.ForEachItemBelow(gc_tick - ticks_to_destroy, clean_up);
+        image_lru_cache.ForEachItemBelow(below_tick, clean_up);
+    }
+    if (total_used_memory >= critical_gc_memory) {
+        // Still over it: what was used a moment ago goes too (out of memory otherwise).
+        configure(true, true);
+        image_lru_cache.ForEachItemBelow(below_tick, clean_up);
     }
 
     if (!maybe_download.empty()) {

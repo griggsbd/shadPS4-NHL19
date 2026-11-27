@@ -13,6 +13,9 @@
         "submit_draw_interval": 200,
         "vblank_frequency": 90
     },
+    "Log": {
+        "sync": false
+    },
     "Vulkan": {
         "pipeline_cache_enabled": true
     }

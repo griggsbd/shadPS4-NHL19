@@ -4,8 +4,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <array>
 #include <ctime>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <fmt/format.h>
 
@@ -221,16 +223,44 @@ bool AccurateSleep(const std::chrono::nanoseconds duration, std::chrono::nanosec
 
 #ifdef _WIN32
 
+namespace {
+/// Raises the threads a frame waits on, by name: the GPU command processor to highest, the
+/// present thread and the game's Main, Sim, Render and Audio threads to above normal (on NHL 19,
+/// Game:Main, SimThread, RenderThread and the EAAudioCore threads). Other threads keep their
+/// priority. Ported from Overtime Native (MatusRiedl/shadPS4), which follows thegh0sts' native
+/// NHL 19 port.
+void ApplyThreadPriority(HANDLE thread, std::string_view name) {
+    static constexpr std::array<std::string_view, 7> GameThreadKeys{
+        "Main", "main", "Sim", "Render", "Audio", "audio", "Sound"};
+    const auto is_game_thread = std::ranges::any_of(GameThreadKeys, [name](std::string_view key) {
+        return name.find(key) != std::string_view::npos;
+    });
+    int priority;
+    if (name == "shadPS4:GpuCommandProcessor") {
+        priority = THREAD_PRIORITY_HIGHEST;
+    } else if (name == "shadPS4:PresentThread" || is_game_thread) {
+        priority = THREAD_PRIORITY_ABOVE_NORMAL;
+    } else {
+        return;
+    }
+    if (!SetThreadPriority(thread, priority)) {
+        LOG_WARNING(Common, "Thread priority for {} not set: {}", name, GetLastErrorMsg());
+    }
+}
+} // Anonymous namespace
+
 // Sets the debugger-visible name of the current thread.
 void SetCurrentThreadName(const char* name) {
     if (Libraries::Kernel::g_curthread) {
         Libraries::Kernel::g_curthread->name = name;
     }
     SetThreadDescription(GetCurrentThread(), UTF8ToUTF16W(name).data());
+    ApplyThreadPriority(GetCurrentThread(), name);
 }
 
 void SetThreadName(void* thread, const char* name) {
     SetThreadDescription(thread, UTF8ToUTF16W(name).data());
+    ApplyThreadPriority(thread, name);
 }
 
 #else // !_WIN32, so must be POSIX threads

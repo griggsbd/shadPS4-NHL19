@@ -55,7 +55,7 @@ scenes are limited by how fast the emulator processes each draw, which none of t
 - **A fast CPU and GPU.** The emulator leans hard on one CPU core, and 4K Pro mode needs a strong graphics card.
 - **A screen that suits the frame rate.** The config aims for 90 fps, which looks even on 90 Hz and 180 Hz screens
   and on any screen with variable refresh (FreeSync or G-Sync). For other screens or a slower PC, pick a different
-  rate as described in [Frame rate](#frame-rate).
+  rate as described in [Frame rate](#frame-rate). With variable refresh you can also unlock the frame rate.
 - **Your NHL 19 dump**, CUSA11126, update 1.60. The update can be merged into the game folder or sit next to
   it as `CUSA11126-UPDATE`. The game folder is the one that contains `eboot.bin` and `sce_sys`.
 
@@ -157,6 +157,7 @@ Settings marked **this build** only exist in this fork. Other shadPS4 builds ign
 | `submit_draw_interval` | `200` | Sends recorded work to the graphics card every 200 draws instead of all at once, so there's less to wait for when the game reads data back mid-frame. |
 | `full_screen`, `full_screen_mode` | `true`, `"Fullscreen"` | Exclusive fullscreen. A matter of taste. |
 | `pipeline_cache_enabled` | `true` | Saves compiled shaders to disk, so later launches don't stutter while compiling them. |
+| `sync` (under `Log`) | `false` | Writes the log from a background thread instead of making the emulator wait for each line. If you report a crash, set it to `true` first so the last lines reach the log. |
 
 The test PC also had these global settings in `config.json`: `"present_mode": "Immediate"` and
 `"fsr_enabled": true`. The default present mode wasn't tested with this setup.
@@ -195,6 +196,27 @@ NHL 19 played at normal speed at 60 and 90 fps, and it shows menus and replays a
 without speeding them up, so its game speed doesn't depend on the frame rate. Only 60 and 90 have been tested.
 Other rates should behave the same, but if the game ever looks sped up or slowed down, go back to one of those.
 
+#### Unlocked frame rate
+
+With a fixed rate, a frame that misses a refresh waits for the next one. At 90, a scene whose frames take 13 ms
+shows at 45 fps, and a scene that misses only some refreshes lands at 60 or 70. On a screen with variable
+refresh you can take the frame rate off that grid. Set these in `CUSA11126.json`:
+
+```json
+"vblank_frequency": 9999,
+"frame_rate_limit": 175,
+```
+
+At 9999 the emulated display refreshes so often that each frame is shown as soon as it's done, so that 13 ms scene
+shows at about 77 fps. `frame_rate_limit` (**this build**) caps the frames shown per second. Set it a few below
+your screen's maximum refresh rate, 175 for a 180 Hz screen, so light scenes like menus stay inside the variable
+refresh range instead of tearing above it. This is how Puck Peak Overtime's "Unlocked" frame rate works too (it
+sets 9999). Keep `flip_queue_depth` at 2 and `frame_overlap` on.
+
+Unlocked is new in this build and hasn't been through a full game on the test PC yet. Some screens, VA and
+mini-LED panels in particular, flicker with variable refresh when the frame rate swings. If yours does, go back
+to a fixed rate.
+
 ### Other settings
 
 | If | Change |
@@ -206,21 +228,17 @@ Other rates should behave the same, but if the game ever looks sped up or slowed
 
 ## Using Puck Peak Overtime
 
-[Puck Peak Overtime](https://github.com/MatusRiedl/puckpeak-nhl-19-updater) brings NHL 19 back online with current
-rosters. It works with this build:
+[Puck Peak Overtime](https://github.com/MatusRiedl/nhl19-pc-online-overtime) is a PC app that patches NHL 19 with
+current rosters and takes it online. It runs the game on its own shadPS4 builds, Overtime Native or Kravickas's
+NHL 19 build, so its **Play NHL 19** button doesn't start this build. To play on this build, start NHL 19 with
+the shortcut from [step 5](#5-play).
 
-- In Overtime's **Setup**, pick this build's `shadPS4.exe` if it doesn't find it on its own.
-- Leave **Boost performance** off. It switches NHL 19 to a different shadPS4 build (Kravickas's NHL 19 build).
-- Overtime finds the game through the game folders listed in shadPS4's `config.json`, and only looks one level
-  down. The game folder has to be named `CUSA11126` and sit directly inside a listed folder. To add a folder to the
-  list:
-
-  ```powershell
-  .\shadPS4.exe --add-game-folder "C:\Games\PS4"
-  ```
-
-Overtime's game patch and your saves live in `%APPDATA%\shadPS4`, which every shadPS4 build shares, so they carry
-over.
+Overtime's builds and this one share `%APPDATA%\shadPS4`, so the roster, the game patch, your saves and your
+ShadNet login are the same whichever build you start. So are the per-game settings: what you change in Overtime's
+**Game settings** is written to the same `CUSA11126.json`. Overtime's Patch sets readbacks to Precise, which this
+config already does. The first time Overtime finds the game, it also sets `vblank_frequency` to 9999 (its
+"Unlocked" frame rate) and extra DMem to 3500 MB, so check `CUSA11126.json` afterwards if you'd rather keep your
+own values.
 
 ## Troubleshooting
 
@@ -235,8 +253,8 @@ over.
 
 ## What was changed and why
 
-Four sets of changes to the emulator are in the `nhl19` branch, and the rest comes from the config. Each fix
-below links to its commit.
+Five sets of changes to the emulator are in the `nhl19` branch, and the rest comes from the config. Fixes 1 to 4
+link to their commits.
 
 ### 1. Solid goal nets: alpha to coverage
 
@@ -318,6 +336,31 @@ both cases the time just moved into the pacing wait. Raising `flip_queue_depth` 
 | Time at a full 90 fps | 42–57% | 67% |
 | Time below 75 fps | 21–26% | 10% |
 
+### 5. Unlocked frame rate, and fixes from Overtime Native
+
+Puck Peak Overtime's builds (Overtime Native by Matus Riedl, and Kravickas's NHL 19 build) worked on the same
+emulator for the same game. These changes come from them, written for this branch:
+
+- **Unlocked frame rate.** With `vblank_frequency` at 9999, the emulated display refreshes every 0.1 ms. Without a
+  new frame, shadPS4 redraws the last one for the FPS counter, a paused game or a closed display on every refresh;
+  now it does that at most 60 times a second (from Kravickas's build). New in this build, `frame_rate_limit` caps
+  how many frames are shown per second. See [Unlocked frame rate](#unlocked-frame-rate).
+- **Textures stay in video memory.** Once shadPS4 used more than a few GB of video memory (3 GB on the test PC's
+  16 GB card), which a 4K Pro game always does, its texture collector freed every image unused for 16 frames, a
+  fifth of a second at 90 fps. Every texture that left the screen for a moment was freed and uploaded again when
+  the camera turned back; a full game's log on the test PC showed hundreds of textures created per minute of
+  play. Images now have to be unused for 20 seconds (5 when video memory runs short, 1 when it's nearly full). On
+  graphics cards under 8 GB, the collector's marks also move from about 40% of the budget to 70, 85 and 95% of
+  the driver's current budget. From Overtime Native, which follows thegh0sts' native NHL 19 port.
+- **Thread priorities** (Windows). The emulator's GPU command thread runs at the highest priority, and the
+  present thread and the game's Main, Sim, Render and Audio threads above normal. From Overtime Native.
+- **Controller polling.** Controllers are read every 4 ms from a thread that sleeps between reads. SDL's timer
+  thread, which did it before, spins through the last millisecond before each tick, which cost about an eighth of
+  a CPU core. From Overtime Native.
+- **A shorter log.** The audio decoder logged three lines each time the game started and stopped a decoder, about
+  a dozen times a second and nearly three quarters of a game's log. Those lines are now at Debug level. From
+  Overtime Native.
+
 ### Config-only fixes
 
 - **Black gameplay:** `readbacks_mode` 2 (Precise). Every frame, NHL 19's CPU code reads results the GPU wrote,
@@ -343,7 +386,9 @@ is also built by GitHub Actions. The Windows build is the run's artifact whose n
 
 - [shadPS4](https://github.com/shadps4-emu/shadPS4), the emulator this fork is based on, by the shadPS4 Emulator
   Project. Its own README and documentation are in the upstream repository.
-- [Puck Peak Overtime](https://github.com/MatusRiedl/puckpeak-nhl-19-updater) for online play and rosters.
+- [Puck Peak Overtime](https://github.com/MatusRiedl/nhl19-pc-online-overtime) for online play and rosters.
+- The changes in fix 5 come from [Overtime Native](https://github.com/MatusRiedl/shadPS4) by Matus Riedl and
+  [Kravickas's NHL 19 build](https://github.com/Kravickas/shadPS4), both GPL-2.0-or-later.
 - NHL 19 fixes and tuning by griggsbd, developed with Claude (Anthropic).
 
 Like shadPS4, this fork is licensed under the GPL-2.0-or-later. NHL 19 is published by Electronic Arts. This
