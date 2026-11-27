@@ -124,3 +124,9 @@ path = "nhl19/CUSA11126.json"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 griggsbd"
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "nhl19/patches/shadPS4-NHL19/files.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 griggsbd"
+SPDX-License-Identifier = "GPL-2.0-or-later"

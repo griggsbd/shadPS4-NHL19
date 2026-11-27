@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!--
+SPDX-FileCopyrightText: 2026 Kravickas
+SPDX-License-Identifier: MIT
+
+NHL 19 v1.60 resolution patches by Kravickas, from shadPS4's patch repository
+(github.com/shadps4-emu/ps4_cheats, PATCHES/NHL19.xml), also published in Puck Peak Overtime (MIT).
+Each one sets the size the game renders its 3D scene at, which is 1920x1080 at most without them,
+and scales one video memory allocation to match. Turn on one at a time (isEnabled="true").
+1440p and 2160p need extra_dmem_in_mbytes 3500 or more in the game config, 2880p needs 6000.
+-->
+<Patch>
+    <TitleID>
+        <ID>CUSA11126</ID>
+        <ID>CUSA11116</ID>
+    </TitleID>
+    <Metadata Title="NHL 19" Name="Resolution 2560x1440 (16:9)" Note="Sets the internal render resolution to 2560x1440, 3 686 400 pixels, and scales the video memory to match. Set Additional DMem to 3500 MB or more." Author="Kravickas" PatchVer="1.0" AppVer="01.60" AppElf="eboot.bin" isEnabled="false">
+        <PatchList>
+            <Line Type="bytes" Address="0x02d3bd70" Value="b8000a0000"/>
+            <Line Type="bytes" Address="0x02d3bd75" Value="ba000a0000"/>
+            <Line Type="bytes" Address="0x02d3bd7a" Value="b9a0050000"/>
+            <Line Type="bytes" Address="0x02d3bd7f" Value="bea0050000"/>
+            <Line Type="bytes" Address="0x02d3bdaa" Value="41c74558000a0000"/>
+            <Line Type="bytes" Address="0x005736ea" Value="e988198c049090"/>
+            <Line Type="bytes" Address="0x04e35077" Value="483d00000040721348b90000c090000000004839c8740448c1e001498b0e483b4de8e953e673fb"/>
+        </PatchList>
+    </Metadata>
+    <Metadata Title="NHL 19" Name="Resolution 3840x2160 (16:9)" Note="Sets the internal render resolution to 3840x2160, 8 294 400 pixels, and scales the video memory to match. Set Additional DMem to 3500 MB or more." Author="Kravickas" PatchVer="1.0" AppVer="01.60" AppElf="eboot.bin" isEnabled="true">
+        <PatchList>
+            <Line Type="bytes" Address="0x02d3bd70" Value="b8000f0000"/>
+            <Line Type="bytes" Address="0x02d3bd75" Value="ba000f0000"/>
+            <Line Type="bytes" Address="0x02d3bd7a" Value="b970080000"/>
+            <Line Type="bytes" Address="0x02d3bd7f" Value="be70080000"/>
+            <Line Type="bytes" Address="0x02d3bdaa" Value="41c74558000f0000"/>
+            <Line Type="bytes" Address="0x005736ea" Value="e988198c049090"/>
+            <Line Type="bytes" Address="0x04e35077" Value="483d00000040721348b90000c090000000004839c8740448c1e001498b0e483b4de8e953e673fb"/>
+        </PatchList>
+    </Metadata>
+    <Metadata Title="NHL 19" Name="Resolution 5120x2880 (16:9)" Note="Sets the internal render resolution to 5120x2880, 14 745 600 pixels, and scales the video memory to match. Set Additional DMem to 6000 MB or more." Author="Kravickas" PatchVer="1.0" AppVer="01.60" AppElf="eboot.bin" isEnabled="false">
+        <PatchList>
+            <Line Type="bytes" Address="0x02d3bd70" Value="b800140000"/>
+            <Line Type="bytes" Address="0x02d3bd75" Value="ba00140000"/>
+            <Line Type="bytes" Address="0x02d3bd7a" Value="b9400b0000"/>
+            <Line Type="bytes" Address="0x02d3bd7f" Value="be400b0000"/>
+            <Line Type="bytes" Address="0x02d3bdaa" Value="41c7455800140000"/>
+            <Line Type="bytes" Address="0x005736ea" Value="e988198c049090"/>
+            <Line Type="bytes" Address="0x04e35077" Value="483d00000040721348b90000c090000000004839c87404486bc003498b0e483b4de8e953e673fb"/>
+        </PatchList>
+    </Metadata>
+</Patch>

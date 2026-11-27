@@ -6,11 +6,12 @@ SPDX-License-Identifier: GPL-2.0-or-later
 # shadPS4 for NHL 19
 
 A fork of the [shadPS4](https://github.com/shadps4-emu/shadPS4) PlayStation 4 emulator with fixes and tuning
-for **NHL 19**, plus a ready-made game config that runs it in PS4 Pro mode at 4K and 90 fps.
+for **NHL 19**, plus a ready-made game config and resolution patch that run it in PS4 Pro mode at 4K and 90 fps.
 
-With this build and config, NHL 19:
+With this build, config and patch, NHL 19:
 
 - renders gameplay, instead of a black screen
+- draws the rink at 4K, instead of the game's own 1920 × 1080
 - draws the goal nets as nets, not solid sheets
 - doesn't crash with "Out of order flip IRQ"
 - has steady frame pacing, without judder or shaking jerseys
@@ -29,7 +30,7 @@ With this build and config, NHL 19:
 - [Setup](#setup)
 - [The config, setting by setting](#the-config-setting-by-setting)
 - [Adjusting for your PC and screen](#adjusting-for-your-pc-and-screen)
-- [Using Puck Peak Overtime](#using-puck-peak-overtime)
+- [Puck Peak Overtime](#puck-peak-overtime)
 - [Troubleshooting](#troubleshooting)
 - [What was changed and why](#what-was-changed-and-why)
 - [Building from source](#building-from-source)
@@ -49,10 +50,14 @@ using the config in this repository.
 The crowd shots and the intro make about 3,800 draw calls per frame, compared with about 1,500 in gameplay. Those
 scenes are limited by how fast the emulator processes each draw, which none of these changes touch.
 
+These numbers were measured before the 4K patch was added. It gives the graphics card about four times as many
+pixels to draw.
+
 ## What you need
 
 - **Windows 10 or 11, 64-bit.** The code also builds for Linux and macOS, but only Windows was tested.
 - **A fast CPU and GPU.** The emulator leans hard on one CPU core, and 4K Pro mode needs a strong graphics card.
+  The 4K patch also takes about 3.5 GB more RAM.
 - **A screen that suits the frame rate.** The config aims for 90 fps, which looks even on 90 Hz and 180 Hz screens
   and on any screen with variable refresh (FreeSync or G-Sync). For other screens or a slower PC, pick a different
   rate as described in [Frame rate](#frame-rate). With variable refresh you can also unlock the frame rate.
@@ -69,13 +74,12 @@ Download the [latest release](https://github.com/griggsbd/shadPS4-NHL19/releases
 `shadPS4.exe` into a folder of its own, for example `C:\Games\shadPS4-NHL19\`.
 
 This is the emulator itself, without a game list or settings window. You start the game with a command or a
-desktop shortcut (step 5). If you use the shadPS4 QtLauncher, you can run this build from it instead: open its
+desktop shortcut (step 6). If you use the shadPS4 QtLauncher, you can run this build from it instead: open its
 **Version Manager**, add this `shadPS4.exe` as a local version and select it.
 
 ### 2. Put the game somewhere
 
-For example `C:\Games\PS4\CUSA11126\`. Keep the folder named `CUSA11126` if you want to use
-[Puck Peak Overtime](#using-puck-peak-overtime).
+For example `C:\Games\PS4\CUSA11126\`.
 
 ### 3. Run it once
 
@@ -110,7 +114,22 @@ shadPS4 is closed.
 [below](#the-config-setting-by-setting). If your screen or PC differs from the test PC, also change
 `vblank_frequency` in it as described in [Frame rate](#frame-rate).
 
-### 5. Play
+### 5. Add the 4K patch
+
+The resolution in `config.json` sets the size of the picture the game sends to the screen. The game still draws
+the rink at its own 1920 × 1080 and scales it up to fill that picture. A resolution patch by Kravickas, from
+shadPS4's patch repository, makes it draw the rink at 3840 × 2160.
+
+1. Create the folder `%APPDATA%\shadPS4\patches\shadPS4-NHL19\`.
+2. Download [`NHL19.xml`](nhl19/patches/shadPS4-NHL19/NHL19.xml) and
+   [`files.json`](nhl19/patches/shadPS4-NHL19/files.json) from this repository into it.
+
+`files.json` tells shadPS4 which game the patch is for. The patch needs the extra memory that
+`CUSA11126.json` from step 4 already sets (`extra_dmem_in_mbytes`). shadPS4 loads the patch when you start it
+directly, with the command from step 3 or the shortcut from step 6. QtLauncher applies patches its own way and may
+not load this one. For other resolutions, see [Resolution](#resolution).
+
+### 6. Play
 
 Start the game the same way as in step 3. For a desktop shortcut with the NHL 19 icon instead:
 
@@ -126,7 +145,7 @@ The first launch stutters for a while as shaders compile. Later launches load th
 
 Press **F10** in game to show shadPS4's frame-rate counter.
 
-### 6. Check that the config is used
+### 7. Check that the config and patch are used
 
 Open `%APPDATA%\shadPS4\log\shad_log.txt` after a launch. Near the top you should see:
 
@@ -141,13 +160,17 @@ GPU flipQueueDepth: 2
 
 If `frameOverlap`, `ignoreFlipRate` and `flipQueueDepth` are missing, you're running a different shadPS4 build.
 
+A little further down, the patch shows up as seven lines that start with
+`Applied patch: Resolution 3840x2160 (16:9)`, and the extra memory as `extraDmemInMbytes is 3500 MB!`.
+
 ## The config, setting by setting
 
 Settings marked **this build** only exist in this fork. Other shadPS4 builds ignore them.
 
 | Setting | Value | What it does |
 |---|---|---|
-| `neo_mode` | `true` | PS4 Pro mode. The game uses its Pro renderer, which renders at the resolution set in `config.json` (4K above). |
+| `extra_dmem_in_mbytes` | `3500` | Gives the emulated PS4 3.5 GB more memory. The 4K patch needs it, because it doubles one of the game's video memory allocations. It takes about 3.5 GB more of your PC's RAM, so without the patch, set it to 0. |
+| `neo_mode` | `true` | PS4 Pro mode. The game uses its Pro renderer and sends a picture at the resolution set in `config.json` (4K above). |
 | `readbacks_mode` | `2` | Precise GPU readbacks. NHL 19 reads data back from the GPU about a dozen times every frame. Without this, gameplay renders black. |
 | `readback_linear_images_enabled` | `true` | Also reads back images the GPU wrote in a linear layout. On in all testing; the game wasn't tested without it. |
 | `vblank_frequency` | `90` | The refresh rate of the emulated PS4 display, which sets the game's frame rate. 90 suits the test PC. See [Frame rate](#frame-rate) for other values. |
@@ -217,34 +240,51 @@ Unlocked is new in this build and hasn't been through a full game on the test PC
 mini-LED panels in particular, flicker with variable refresh when the frame rate swings. If yours does, go back
 to a fixed rate.
 
+### Resolution
+
+`NHL19.xml` holds three of Kravickas's resolution patches, with 3840 × 2160 turned on. To switch, open it in
+Notepad and set `isEnabled="true"` on the one you want and `isEnabled="false"` on the others. Leave the resolution
+in `config.json` at 3840 × 2160 with any of them.
+
+| Patch | Pixels drawn, against the game's own | `extra_dmem_in_mbytes` |
+|---|---|---|
+| `Resolution 2560x1440 (16:9)` | 1.8 times | 3500 |
+| `Resolution 3840x2160 (16:9)` (on) | 4 times | 3500 |
+| `Resolution 5120x2880 (16:9)` | 7.1 times | 6000 |
+
+Each step up is more work for the graphics card. When the picture is bigger than your screen, shadPS4 scales it
+down, which smooths jagged edges: on a 2560 × 1440 screen, 3840 × 2160 draws 2.25 pixels for every pixel shown. To
+go back to the game's own 1920 × 1080, set all three to `"false"` and `extra_dmem_in_mbytes` to 0.
+
 ### Other settings
 
 | If | Change |
 |---|---|
-| Your GPU struggles at 4K | Lower the resolution in `config.json` to 2560 × 1440 or 1920 × 1080. |
-| It's still too slow | Set `"neo_mode": false` to use the base PS4 renderer. |
+| Your GPU struggles at 4K | Switch the patch to 2560x1440, or turn it off ([Resolution](#resolution)). |
+| It's still too slow | Lower the resolution in `config.json` to 1920 × 1080, or set `"neo_mode": false` to use the base PS4 renderer. |
 | You notice judder or shaking jerseys | First check that your frame rate suits your PC and screen. If it does, set `"flip_queue_depth": 1`. This brings back the dips from 90, but keeps the pacing fix. |
 | You'd rather have menus and replays at the game's own half rate | Set `"ignore_flip_rate": false`. |
 
-## Using Puck Peak Overtime
+## Puck Peak Overtime
 
-[Puck Peak Overtime](https://github.com/MatusRiedl/nhl19-pc-online-overtime) is a PC app that patches NHL 19 with
-current rosters and takes it online. It runs the game on its own shadPS4 builds, Overtime Native or Kravickas's
-NHL 19 build, so its **Play NHL 19** button doesn't start this build. To play on this build, start NHL 19 with
-the shortcut from [step 5](#5-play).
+This build doesn't need [Puck Peak Overtime](https://github.com/MatusRiedl/nhl19-pc-online-overtime), a PC app
+for current rosters and online play. If you use it as well:
 
-Overtime's builds and this one share `%APPDATA%\shadPS4`, so the roster, the game patch, your saves and your
-ShadNet login are the same whichever build you start. So are the per-game settings: what you change in Overtime's
-**Game settings** is written to the same `CUSA11126.json`. Overtime's Patch sets readbacks to Precise, which this
-config already does. The first time Overtime finds the game, it also sets `vblank_frequency` to 9999 (its
-"Unlocked" frame rate) and extra DMem to 3500 MB, so check `CUSA11126.json` afterwards if you'd rather keep your
-own values.
+- Its **Play NHL 19** button starts its own shadPS4 builds, not this one. Start this one with the shortcut from
+  [step 6](#6-play).
+- Its **Patch** changes the game for every shadPS4 build, this one included: it adds a game patch in
+  `%APPDATA%\shadPS4\patches\Overtime` and its rosters, art and menus in a `CUSA11126-mods` folder next to your
+  game folder. **Unpatch**, on its Game patch tab, takes both out.
+- It writes its own settings to the same `CUSA11126.json`, for example `vblank_frequency` 9999, so check the file
+  after using it.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Gameplay is black, menus are fine | The NHL 19 config isn't being used. Check that the file is named exactly `CUSA11126.json` and is in `%APPDATA%\shadPS4\custom_configs\`, then check the log as in [step 6](#6-check-that-the-config-is-used). |
+| Gameplay is black, menus are fine | The NHL 19 config isn't being used. Check that the file is named exactly `CUSA11126.json` and is in `%APPDATA%\shadPS4\custom_configs\`, then check the log as in [step 7](#7-check-that-the-config-and-patch-are-used). |
+| The game closes or crashes while loading, after adding the 4K patch | `extra_dmem_in_mbytes` is missing or too low. It must be at least 3500 (6000 for 5120x2880). |
+| The rink doesn't look sharper with the patch | The patch isn't loaded. Check the log for `Applied patch` lines as in [step 7](#7-check-that-the-config-and-patch-are-used), and that both files are in `%APPDATA%\shadPS4\patches\shadPS4-NHL19\`. |
 | Goal nets are solid sheets | You're on a shadPS4 build without the alpha to coverage fix. Use this build. |
 | Everything renders small or blurry | The resolution in `config.json` is still at its default of 1280 × 720. See [step 4](#4-add-the-nhl-19-config). |
 | Judder or shaking jerseys | Make sure your frame rate suits your PC and screen ([Frame rate](#frame-rate)). If it does, set `"flip_queue_depth": 1`. |
@@ -361,12 +401,14 @@ emulator for the same game. These changes come from them, written for this branc
   a dozen times a second and nearly three quarters of a game's log. Those lines are now at Debug level. From
   Overtime Native.
 
-### Config-only fixes
+### Fixes in the config and game patch
 
 - **Black gameplay:** `readbacks_mode` 2 (Precise). Every frame, NHL 19's CPU code reads results the GPU wrote,
   and without readbacks it never sees them.
-- **4K:** `neo_mode` plus a 3840 × 2160 resolution in `config.json`. In Pro mode the game renders at the resolution
-  shadPS4 reports for the display.
+- **4K:** `neo_mode` plus a 3840 × 2160 resolution in `config.json` makes the game send a 4K picture. In Pro mode
+  it sizes that picture to the resolution shadPS4 reports for the display, but it still draws the rink at
+  1920 × 1080 and scales it up. Kravickas's resolution patch replaces the size the game draws at, and doubles a
+  video memory allocation to make room, which is why the config adds 3500 MB of memory.
 - **90 fps:** `vblank_frequency` 90 instead of the default 60. NHL 19 keeps normal game speed at 90 fps.
 
 ### Branches
@@ -386,10 +428,12 @@ is also built by GitHub Actions. The Windows build is the run's artifact whose n
 
 - [shadPS4](https://github.com/shadps4-emu/shadPS4), the emulator this fork is based on, by the shadPS4 Emulator
   Project. Its own README and documentation are in the upstream repository.
-- [Puck Peak Overtime](https://github.com/MatusRiedl/nhl19-pc-online-overtime) for online play and rosters.
+- The resolution patch (`NHL19.xml`) is by Kravickas, from shadPS4's
+  [patch repository](https://github.com/shadps4-emu/ps4_cheats), and is MIT-licensed as part of
+  [Puck Peak Overtime](https://github.com/MatusRiedl/nhl19-pc-online-overtime).
 - The changes in fix 5 come from [Overtime Native](https://github.com/MatusRiedl/shadPS4) by Matus Riedl and
   [Kravickas's NHL 19 build](https://github.com/Kravickas/shadPS4), both GPL-2.0-or-later.
 - NHL 19 fixes and tuning by griggsbd, developed with Claude (Anthropic).
 
-Like shadPS4, this fork is licensed under the GPL-2.0-or-later. NHL 19 is published by Electronic Arts. This
-project isn't affiliated with EA, the NHL or Sony.
+Like shadPS4, this fork is licensed under the GPL-2.0-or-later, except `NHL19.xml`, which is MIT. NHL 19 is
+published by Electronic Arts. This project isn't affiliated with EA, the NHL or Sony.

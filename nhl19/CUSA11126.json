@@ -1,5 +1,6 @@
 {
     "General": {
+        "extra_dmem_in_mbytes": 3500,
         "neo_mode": true
     },
     "GPU": {
