@@ -312,6 +312,10 @@ A follow-up fixed the nets turning solid again once the pipeline cache was on. S
 carry the information that decision uses, so it's now saved with them. The cache version was bumped, so old caches
 are rebuilt once.
 
+Upstream shadPS4 has since added its own support for this register (PR #5655, by Kravickas, November 8), which
+works out the coverage in the shader with the hardware's dither pattern. The `nhl19` branch is older than that
+change; `nhl19-native` uses upstream's version instead of this fix.
+
 ### 2. Crashes: display buffers released too late
 
 Commit [`8a5d34a`](https://github.com/griggsbd/shadPS4-NHL19/commit/8a5d34ad).
@@ -413,11 +417,13 @@ emulator for the same game. These changes come from them, written for this branc
 
 ### Branches
 
-`nhl19` is the build to play. `gpu-prof`, `frame-overlap` and `pacing-lab` are the diagnostic builds used for the
-measurements above. They add profiling overhead and `pacing-lab` writes a large timeline file every session, so
-don't use them to play. `nets-fix` and `flip-fix` are earlier steps that `nhl19` already includes. `pacing-diag`
-logs frame timings, and `flip-pacing` is the pacing fix on top of that logging; `nhl19` has the same fix without
-it.
+`nhl19` is the build to play. `nhl19-native` is a test build of the same fixes on
+[Overtime Native v3](https://github.com/MatusRiedl/shadPS4/tree/overtime-native-v3), Matus Riedl's shadPS4 fork
+with Kravickas's performance work; its README says what differs. `gpu-prof`, `frame-overlap` and `pacing-lab` are
+the diagnostic builds used for the measurements above. They add profiling overhead and `pacing-lab` writes a large
+timeline file every session, so don't use them to play. `nets-fix` and `flip-fix` are earlier steps that `nhl19`
+already includes. `pacing-diag` logs frame timings, and `flip-pacing` is the pacing fix on top of that logging;
+`nhl19` has the same fix without it.
 
 ## Building from source
 
