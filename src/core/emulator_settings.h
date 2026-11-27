@@ -445,6 +445,7 @@ struct GPUSettings {
     Setting<bool> frame_overlap{false};
     Setting<bool> ignore_flip_rate{false};
     Setting<u32> flip_queue_depth{1};
+    Setting<u32> frame_rate_limit{0};
 
     std::vector<OverrideItem> GetOverrideableFields() const {
         return std::vector<OverrideItem>{
@@ -479,6 +480,7 @@ struct GPUSettings {
             make_override<GPUSettings>("frame_overlap", &GPUSettings::frame_overlap),
             make_override<GPUSettings>("ignore_flip_rate", &GPUSettings::ignore_flip_rate),
             make_override<GPUSettings>("flip_queue_depth", &GPUSettings::flip_queue_depth),
+            make_override<GPUSettings>("frame_rate_limit", &GPUSettings::frame_rate_limit),
         };
     }
 };
@@ -490,7 +492,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(GPUSettings, window_width, window_height, int
                                    hdr_allowed, fsr_enabled, rcas_enabled, rcas_attenuation,
                                    userfaultfd, inline_fetch_shader, fast_shader_math,
                                    submit_draw_interval, upscaler, dlss_nr, dlss_nr_dll, frame_gen,
-                                   motion_debug, frame_overlap, ignore_flip_rate, flip_queue_depth)
+                                   motion_debug, frame_overlap, ignore_flip_rate, flip_queue_depth,
+                                   frame_rate_limit)
 
 // -------------------------------
 // Vulkan settings
@@ -806,6 +809,8 @@ public:
     SETTING_FORWARD_BOOL(m_gpu, MotionDebug, motion_debug)
     SETTING_FORWARD_BOOL(m_gpu, FrameOverlap, frame_overlap)
     SETTING_FORWARD_BOOL(m_gpu, IgnoreFlipRate, ignore_flip_rate)
+    // The most frames shown per second, 0 for no limit.
+    SETTING_FORWARD(m_gpu, FrameRateLimit, frame_rate_limit)
 
     // How many flips the game may have waiting for the display, 1 to 3.
     u32 GetFlipQueueDepth() const {

@@ -386,6 +386,17 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
 
     Common::AccurateTimer timer{vblank_period};
 
+    // The vblank frequency can be far above the screen's refresh rate (9999 for an unlocked frame
+    // rate). Without a new frame, the screen is redrawn for the overlay, a paused game or a closed
+    // port at most 60 times a second.
+    static constexpr std::chrono::nanoseconds RedrawPeriod{1'000'000'000 / 60};
+    // With a frame rate limit, a frame is shown no sooner than this after the previous one.
+    const u32 frame_rate_limit = EmulatorSettings.GetFrameRateLimit();
+    const std::chrono::nanoseconds min_flip_interval{
+        frame_rate_limit != 0 ? 1'000'000'000 / frame_rate_limit : 0};
+    std::chrono::steady_clock::time_point last_flip{};
+    std::chrono::steady_clock::time_point last_redraw{};
+
     const auto receive_request = [this] -> Request {
         std::scoped_lock lk{mutex};
         if (!requests.empty()) {
@@ -398,27 +409,37 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
 
     while (!token.stop_requested()) {
         timer.Start();
+        const auto now = std::chrono::steady_clock::now();
+        const bool may_redraw = now - last_redraw >= RedrawPeriod;
 
         if (DebugState.IsGuestThreadsPaused()) {
-            DrawLastFrame();
+            if (may_redraw) {
+                DrawLastFrame();
+                last_redraw = now;
+            }
             timer.End();
             continue;
         }
 
         // Check if it's time to take a request.
         auto& vblank_status = main_port.vblank_status;
-        if (vblank_status.count % (main_port.flip_rate + 1) == 0) {
+        if (vblank_status.count % (main_port.flip_rate + 1) == 0 &&
+            now - last_flip >= min_flip_interval) {
             const auto request = receive_request();
             if (!request) {
-                if (timer.GetTotalWait().count() < 0) { // Dont draw too fast
+                if (timer.GetTotalWait().count() < 0 && may_redraw) { // Dont draw too fast
                     if (!main_port.is_open) {
                         DrawBlankFrame();
+                        last_redraw = now;
                     } else if (ImGui::Core::MustKeepDrawing()) {
                         DrawLastFrame();
+                        last_redraw = now;
                     }
                 }
             } else {
                 Flip(request);
+                last_flip = now;
+                last_redraw = now;
                 FRAME_END;
             }
         }
