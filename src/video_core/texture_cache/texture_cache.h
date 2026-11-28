@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <array>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -502,6 +503,12 @@ private:
         ImageId stencil_id{};
     };
     StencilLookup stencil_lookup{};
+
+    // The collector ages images in seconds: gc_tick at the start of each of the last 64 seconds,
+    // the current second, and the second until which VRAM counts as short.
+    std::array<u64, 64> gc_tick_at_second{};
+    u64 gc_second = 0;
+    u64 vram_short_until = 0;
     Common::LRUCache<Image> image_lru_cache;
     Common::LRUCache<Sampler> sampler_lru_cache;
     const bool readback_linear_images;
